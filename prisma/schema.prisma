@@ -1,0 +1,255 @@
+// AI Co-Founder Platform - Database Schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Model - Represents founders/entrepreneurs
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  name          String?
+  avatarUrl     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  startups      Startup[]
+  mentorshipSessions MentorshipSession[]
+
+  @@map("users")
+}
+
+// Startup Model - Represents startup ideas/companies
+model Startup {
+  id            String   @id @default(uuid())
+  name          String
+  tagline       String?
+  description   String?
+  industry      String?
+  stage         StartupStage @default(IDEA)
+  foundedDate   DateTime?
+  website       String?
+  logoUrl       String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Foreign Keys
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Relations
+  ideaValidations IdeaValidation[]
+  mentorshipSessions MentorshipSession[]
+  pitchDecks    PitchDeck[]
+  investorMatches InvestorMatch[]
+  milestones    Milestone[]
+
+  @@map("startups")
+}
+
+// Startup Stage Enum
+enum StartupStage {
+  IDEA
+  VALIDATION
+  MVP
+  EARLY_TRACTION
+  GROWTH
+  SCALING
+}
+
+// Idea Validation Model - AI-powered idea analysis
+model IdeaValidation {
+  id            String   @id @default(uuid())
+  problemStatement String
+  targetMarket  String?
+  solution      String?
+  uniqueValue   String?
+
+  // AI Analysis Results
+  marketAnalysis Json?
+  competitorAnalysis Json?
+  swotAnalysis  Json?
+  feasibilityScore Float?
+  recommendations Json?
+
+  status        ValidationStatus @default(PENDING)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Foreign Keys
+  startupId     String
+  startup       Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+
+  @@map("idea_validations")
+}
+
+enum ValidationStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+// Mentorship Session Model - AI mentor conversations
+model MentorshipSession {
+  id            String   @id @default(uuid())
+  title         String?
+  topic         String?
+  summary       String?
+
+  // Session Data
+  messages      Json[]   // Array of conversation messages
+  insights      Json?    // Key insights from the session
+  actionItems   Json?    // Recommended action items
+
+  status        SessionStatus @default(ACTIVE)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Foreign Keys
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startupId     String?
+  startup       Startup? @relation(fields: [startupId], references: [id], onDelete: SetNull)
+
+  @@map("mentorship_sessions")
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
+// Pitch Deck Model - Stores pitch deck information
+model PitchDeck {
+  id            String   @id @default(uuid())
+  title         String
+  version       String   @default("1.0")
+  fileUrl       String?
+
+  // AI Feedback
+  aiAnalysis    Json?
+  score         Float?
+  suggestions   Json?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Foreign Keys
+  startupId     String
+  startup       Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+
+  @@map("pitch_decks")
+}
+
+// Investor Model - Represents potential investors
+model Investor {
+  id            String   @id @default(uuid())
+  name          String
+  type          InvestorType
+  focusAreas    String[] // Industries they invest in
+  stage         String[] // Startup stages they invest in
+  ticketSize    String?  // Investment range
+  location      String?
+  website       String?
+  description   String?
+  logoUrl       String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  matches       InvestorMatch[]
+
+  @@map("investors")
+}
+
+enum InvestorType {
+  ANGEL
+  VC
+  ACCELERATOR
+  CORPORATE
+  FAMILY_OFFICE
+}
+
+// Investor Match Model - AI-powered investor matching
+model InvestorMatch {
+  id            String   @id @default(uuid())
+  matchScore    Float    // 0-100 score
+  reasoning     String?  // Why this is a good match
+  status        MatchStatus @default(SUGGESTED)
+
+  // Contact tracking
+  contactedAt   DateTime?
+  responseAt    DateTime?
+  notes         String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Foreign Keys
+  startupId     String
+  startup       Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+  investorId    String
+  investor      Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+
+  @@unique([startupId, investorId])
+  @@map("investor_matches")
+}
+
+enum MatchStatus {
+  SUGGESTED
+  INTERESTED
+  CONTACTED
+  IN_DISCUSSION
+  REJECTED
+  INVESTED
+}
+
+// Milestone Model - Track startup progress
+model Milestone {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?
+  category      MilestoneCategory
+  targetDate    DateTime?
+  completedDate DateTime?
+  status        MilestoneStatus @default(NOT_STARTED)
+
+  // Progress tracking
+  progress      Int      @default(0) // 0-100
+  notes         String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Foreign Keys
+  startupId     String
+  startup       Startup  @relation(fields: [startupId], references: [id], onDelete: Cascade)
+
+  @@map("milestones")
+}
+
+enum MilestoneCategory {
+  PRODUCT
+  MARKET
+  TEAM
+  FUNDING
+  LEGAL
+  OPERATIONS
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+  CANCELLED
+}
